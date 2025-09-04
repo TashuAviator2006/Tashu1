@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Signal List Maker – Emoji Style (Realistic) + Limits</title>
+  <style>
+    :root{--bg:#0b0e14; --card:#111827; --ink:#e5e7eb; --muted:#a5b4fc; --line:#1f2937; --pill:#0f172a; --accent:#7c3aed}
+    *{box-sizing:border-box}
+    html,body{height:100%} body{margin:0;font:15px/1.6 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Arial;color:var(--ink);background:var(--bg)}
+    .wrap{max-width:860px;margin:24px auto;padding:0 16px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+    h1{margin:0;font-size:20px;color:#c4b5fd}
+    .clock{padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--pill);font-variant-numeric:tabular-nums;color:#cbd5e1}
+    .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px}
+    label{display:block;font-size:12px;color:#9ca3af;margin:4px 0}
+    input,select,button,textarea{font:inherit}
+    .row{display:grid;grid-template-columns:repeat(12,1fr);gap:10px}
+    .ctrl{width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:#0f172a;color:#e5e7eb}
+    textarea.ctrl{height:110px;resize:vertical}
+    .btn{padding:9px 12px;border:none;border-radius:10px;cursor:pointer;font-weight:700}
+    .btn-primary{background:linear-gradient(90deg,#7c3aed,#06b6d4);color:#fff}
+    .btn-ghost{background:transparent;border:1px solid var(--line);color:#cbd5e1}
+    .hint{font-size:12px;color:#9ca3af;margin-top:6px}
+    .sheet{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+    .sig{padding:10px 0;border-bottom:1px dashed #374151}
+    .sig:last-child{border-bottom:0}
+    .sig h3{margin:0 0 6px 0;letter-spacing:.4px}
+    .sig ul{margin:0 0 0 18px;padding:0}
+    .sig li{margin:6px 0}
+    .badge{display:inline-flex;align-items:center;gap:8px;background:#0b1326;border:1px solid #213047;border-radius:999px;padding:6px 12px;margin:0 6px 8px 0;color:#cbd5e1}
+    .bad{color:#fecaca;border-color:#7f1d1d;background:#200b0b}
+    .good{color:#bbf7d0;border-color:#14532d;background:#0b1f14}
+    @media (max-width:560px){ .row{grid-template-columns:1fr 1fr} .row > *{grid-column:span 1 !important} }
+
+    /* Auth overlay */
+    .gate{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50}
+    .gate .box{width:min(92vw,420px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+    .gate h2{margin:0 0 8px;color:#c4b5fd}
+    .gate .muted{color:#9ca3af;font-size:13px;margin-bottom:8px}
+  </style>
+</head>
+<body>
+  <!-- 🔐 PASSWORD GATE -->
+  <div id="gate" class="gate" style="display:none">
+    <div class="box">
+      <h2>🔐 Enter Password</h2>
+      <div class="muted">This app is protected. Attempts remaining: <b id="left">3</b></div>
+      <input id="pw" class="ctrl" type="password" placeholder="Password" />
+      <div class="row" style="margin-top:10px">
+        <button class="btn btn-primary" id="login" style="grid-column:span 6">Login</button>
+        <button class="btn btn-ghost" id="logout"  style="grid-column:span 6">Reset Session</button>
+      </div>
+      <div id="gateMsg" class="hint" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <header>
+      <h1>Signal List Maker (Emoji – Realistic)</h1>
+      <div class="clock" id="clock">--:--</div>
+    </header>
+
+    <!-- usage/limit pills -->
+    <div class="badge" id="leftPill">🔸 Remaining today: <b id="remain">–</b></div>
+    <div class="badge" id="coolPill" style="display:none"></div>
+    <div class="badge" id="trialPill" style="display:none"></div>  <!-- trial days -->
+
+    <section class="panel">
+      <div class="row">
+        <div style="grid-column:span 6">
+          <label for="history">Recent rounds (newest last)</label>
+          <textarea id="history" class="ctrl" placeholder="23:47 21.59x
+1.31x
+1.22x
+3.18x
+1.09x
+1.07x"></textarea>
+          <div class="hint">Format per line: <code>HH:MM 20.30x</code> or <code>20.30x</code> (time optional).</div>
+        </div>
+
+        <div style="grid-column:span 3">
+          <label for="start">Start from (HH:MM)</label>
+          <input id="start" class="ctrl" type="time" step="60" />
+        </div>
+        <div style="grid-column:span 3">
+          <label for="mode">Mode</label>
+          <select id="mode" class="ctrl">
+            <option value="mid">Mid Odds 11x–15x (safer)</option>
+            <option value="high">High Odds 20x–35x (riskier)</option>
+          </select>
+          <label for="count" style="margin-top:8px">Signals</label>
+          <input id="count" class="ctrl" type="number" min="1" max="12" value="3" />
+        </div>
+      </div>
+
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" id="gen">Generate</button>
+        <button class="btn btn-ghost" id="clear">Clear</button>
+        <button class="btn btn-ghost" id="copy">Copy for WhatsApp</button>
+      </div>
+      <div class="hint">Realistic spacing (≈3–5, 6–10, 9–14 mins). Confidence auto-adjusts with higher odds.</div>
+    </section>
+
+    <section class="sheet">
+      <div id="lastHighBar" style="display:none;margin-bottom:6px"></div>
+      <div id="sheet"></div>
+    </section>
+
+    <p class="hint">Note: Crash/RNG games have no guaranteed outcomes. These signals format is for demo/testing.</p>
+  </div>
+
+  <script>
+    // ===== CONFIG =====
+    const CONFIG = {
+      PASSWORD: 'ghost123',   // change as you like
+      MAX_PER_DAY: 200,        // daily generate limit
+      MIN_SECONDS_BETWEEN: 200,// cooldown between Generate clicks
+      ALLOW_DAYS: 1          // ✅ usable days from first use (trial)
+    };
+
+    // ===== helpers =====
+    const $ = s => document.querySelector(s);
+    const pad = n => String(n).padStart(2,'0');
+    const rand = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
+    function nowHM(){ const d=new Date(); return {h:d.getHours(), m:d.getMinutes()}; }
+    function setClock(){ const {h,m}=nowHM(); $('#clock').textContent = `${pad(h)}:${pad(m)}`; }
+    setInterval(setClock, 1000); setClock();
+
+    // ===== storage =====
+    const KEY = 'sig_list_emoji_v2';
+    const load = ()=> JSON.parse(localStorage.getItem(KEY)||'[]');
+    const save = a => localStorage.setItem(KEY, JSON.stringify(a));
+
+    // ===== trial days =====
+    const TRIAL_KEY = 'first_use_date_v1';
+    function getFirstUseDate() {
+      let d = localStorage.getItem(TRIAL_KEY);
+      if (!d) { d = new Date().toISOString().slice(0,10); localStorage.setItem(TRIAL_KEY, d); }
+      return d;
+    }
+    function trialInfo() {
+      const start = new Date(getFirstUseDate());
+      const now   = new Date();
+      const used  = Math.floor((now - start) / (1000*60*60*24));
+      const left  = Math.max(0, CONFIG.ALLOW_DAYS - used);
+      return { used, left };
+    }
+    function enforceTrial() {
+      const { left } = trialInfo();
+      const pill = document.getElementById('trialPill');
+      if (left > 0) {
+        pill.style.display = 'inline-flex';
+        pill.className = 'badge ' + (left <= 2 ? 'bad' : 'good');
+        pill.textContent = `🗓 Trial: ${left} day${left===1?'':'s'} left`;
+        return true;
+      } else {
+        document.body.innerHTML =
+          `<div style="max-width:760px;margin:18vh auto;padding:16px;color:#e5e7eb;font:16px system-ui">
+             <h2 style="color:#fca5a5;margin:0 0 8px">⛔ Trial expired</h2>
+             <p>Your ${CONFIG.ALLOW_DAYS}-day access has ended.</p>
+           </div>`;
+        return false;
+      }
+    }
+
+    // ===== usage counter (per day) =====
+    function yyyy_mm_dd(){const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;}
+    function getUsage(){
+      const k='usage_'+yyyy_mm_dd(); const v=+localStorage.getItem(k)||0; return {key:k, used:v};
+    }
+    function incUsage(n){ const u=getUsage(); localStorage.setItem(u.key, String(u.used + n)); refreshRemain(); }
+
+    // ===== cool-down timer =====
+    let lastActionAt = 0;
+    function canRunNow(){
+      const secs = Math.floor((Date.now()-lastActionAt)/1000);
+      const need = CONFIG.MIN_SECONDS_BETWEEN - secs;
+      if(need>0){
+        $('#coolPill').style.display='inline-flex';
+        $('#coolPill').className='badge bad';
+        $('#coolPill').textContent = `⏱ Wait ${need}s`;
+        return false;
+      }
+      $('#coolPill').style.display='none';
+      return true;
+    }
+
+    // ===== History parsing & last high detection =====
+    function parseHistory(text){
+      return text.split(/\n+/).map(t=>t.trim()).filter(Boolean).map(L=>{
+        const m=L.match(/^(?:(\d{1,2}):(\d{2})\s+)?([0-9]+(?:\.[0-9]+)?)x$/i);
+        if(!m) return null;
+        const time = (m[1] && m[2]) ? `${pad(m[1])}:${m[2]}` : null;
+        return {t: time, x: +m[3]};
+      }).filter(Boolean);
+    }
+    function findLastHigh(rows, thr=20){
+      for(let i=rows.length-1;i>=0;i--){
+        if(rows[i].x >= thr) return {val: rows[i].x, t: rows[i].t, idx:i, ago: rows.length-1-i};
+      }
+      return null;
+    }
+
+    // ===== Signal builder =====
+    function genSignals(startH, startM, mode, count){
+      const out=[]; let h=startH, m=startM;
+      const gaps = [ ()=>rand(3,5), ()=>rand(6,10), ()=>rand(9,14), ()=>rand(4,7), ()=>rand(5,9) ];
+      for(let i=0;i<count;i++){
+        const inc = gaps[i % gaps.length]();
+        m += inc; if(m>=60){ h=(h+1)%24; m-=60; }
+        const odd = (mode==='mid') ? (rand(110,150)/10) : (rand(200,350)/10);
+        const baseConf = (mode==='mid') ? 84 : 74;
+        const slope    = (mode==='mid') ? 2.2 : 1.6;
+        let conf = Math.round(Math.max(55, Math.min(90, baseConf - (odd - (mode==='mid'?11:20))*slope + (rand(-3,3)))));
+        const crash = Math.max(5, Math.min(40, 100 - conf + rand(-1,2)));
+        out.push({ time:`${pad(h)}:${pad(m)}`, odd:odd.toFixed(1), conf, crash });
+      }
+      return out;
+    }
+
+    function render(){
+      const box = $('#sheet'); box.innerHTML='';
+      const data = load();
+      data.forEach((s,idx)=>{
+        const el = document.createElement('div');
+        el.className='sig';
+        el.innerHTML = `
+          <h3>SIGNAL ${idx+1}</h3>
+          <ul>
+            <li>⏰ <b>${s.time}</b></li>
+            <li>🎲 <span class="muted">Target Odd:</span> <b>${s.odd}x</b></li>
+            <li>💥 <span class="muted">Crash Prob (before ${s.odd}x):</span> ~${s.crash}%</li>
+            <li>🔒 <span class="muted">Confidence:</span> ~${s.conf}%</li>
+          </ul>`;
+        box.appendChild(el);
+      });
+    }
+
+    function copyForWhatsApp(){
+      const data = load();
+      if(!data.length){ alert('No signals to copy'); return; }
+      const txt = data.map((s,i)=>(
+        `SIGNAL ${i+1}\n⏰ ${s.time}\n🎲 Target Odd: ${s.odd}x\n💥 Crash Prob (before ${s.odd}x): ~${s.crash}%\n🔒 Confidence: ~${s.conf}%`
+      )).join("\n\n");
+      navigator.clipboard.writeText(txt).then(()=>alert('Copied to clipboard 👍'));
+    }
+
+    // ===== Password gate =====
+    const GATE_KEY='sess_ok_v1', ATTEMPT_KEY='sess_attempts_v1', COOLDOWN_KEY='sess_lock_until_v1';
+    function showGate(){ $('#gate').style.display='flex'; $('#pw').value=''; $('#pw').focus(); updateGateUI(); }
+    function hideGate(){ $('#gate').style.display='none'; }
+    function isUnlocked(){ return sessionStorage.getItem(GATE_KEY)==='1'; }
+    function updateGateUI(){
+      const left = 3 - (parseInt(sessionStorage.getItem(ATTEMPT_KEY)||'0',10));
+      $('#left').textContent = left;
+      const until = parseInt(sessionStorage.getItem(COOLDOWN_KEY)||'0',10);
+      const msg = $('#gateMsg');
+      if(Date.now()<until){
+        const sec=Math.ceil((until-Date.now())/1000);
+        msg.textContent=`Too many attempts. Try again in ${sec}s.`;
+      }else msg.textContent='';
+    }
+    function tryLogin(){
+      const until = parseInt(sessionStorage.getItem(COOLDOWN_KEY)||'0',10);
+      if(Date.now()<until){ updateGateUI(); return; }
+      const ok = ($('#pw').value === CONFIG.PASSWORD);
+      if(ok){ sessionStorage.setItem(GATE_KEY,'1'); sessionStorage.removeItem(ATTEMPT_KEY); hideGate(); }
+      else{
+        let a = parseInt(sessionStorage.getItem(ATTEMPT_KEY)||'0',10)+1;
+        sessionStorage.setItem(ATTEMPT_KEY,String(a));
+        if(a>=3){ sessionStorage.setItem(COOLDOWN_KEY, String(Date.now()+60*1000)); }
+        updateGateUI();
+      }
+    }
+    function resetSession(){ sessionStorage.clear(); showGate(); }
+
+    // ===== usage UI =====
+    function refreshRemain(){
+      const u=getUsage(); const left=Math.max(0, CONFIG.MAX_PER_DAY - u.used);
+      $('#remain').textContent = `${left}/${CONFIG.MAX_PER_DAY}`;
+      $('#leftPill').className = 'badge ' + (left ? 'good':'bad');
+    }
+
+    // ===== wire UI =====
+    (function init(){
+      // Trial check FIRST
+      if (!enforceTrial()) return;
+
+      // auth
+      if(!isUnlocked()) showGate();
+      $('#login').onclick=tryLogin;
+      $('#logout').onclick=resetSession;
+      $('#pw').addEventListener('keydown',e=>{ if(e.key==='Enter') tryLogin(); });
+
+      const n = nowHM(); $('#start').value = `${pad(n.h)}:${pad(n.m)}`;
+      render(); refreshRemain();
+
+      $('#gen').onclick = ()=>{
+        if(!isUnlocked()) return showGate();
+        if(!canRunNow()) return;
+
+        // re-check trial each action
+        if (!enforceTrial()) return;
+
+        const u=getUsage(); const left=CONFIG.MAX_PER_DAY - u.used;
+        const want = Math.max(1, Math.min(12, +$('#count').value||3));
+        if(left<=0){ alert('Daily limit reached. Try again tomorrow.'); return; }
+        const take = Math.min(left, want);
+
+        // last ≥20x from history
+        const hist = parseHistory($('#history').value);
+        const bar  = $('#lastHighBar');
+        if(hist.length){
+          const H20 = findLastHigh(hist,20);
+          bar.style.display='block';
+          bar.innerHTML = H20
+            ? `<span class="badge">Last ≥20x: <b>${(H20.t||`${H20.ago} rounds ago`)}</b> • ${H20.val.toFixed(2)}x</span>`
+            : `<span class="badge">Last ≥20x: not found in pasted list</span>`;
+        }else bar.style.display='none';
+
+        // generate
+        const [hStr,mStr] = ($('#start').value || `${pad(n.h)}:${pad(n.m)}`).split(':');
+        const mode = $('#mode').value;
+        const newOnes = genSignals(+hStr, +mStr, mode, take);
+        const arr = load(); arr.push(...newOnes);
+
+        // (optional) keep last 200 only
+        const LIMIT_LIST = 200;
+        if (arr.length > LIMIT_LIST) arr.splice(0, arr.length - LIMIT_LIST);
+
+        save(arr); render();
+
+        incUsage(take);
+        lastActionAt = Date.now();
+      };
+
+      $('#clear').onclick = ()=>{ if(!isUnlocked()) return showGate(); localStorage.removeItem(KEY); render(); };
+      $('#copy').onclick  = ()=>{ if(!isUnlocked()) return showGate(); copyForWhatsApp(); };
+    })();
+  </script>
+</body>
+</html>
